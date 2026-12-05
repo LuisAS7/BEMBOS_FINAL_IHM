@@ -8,6 +8,7 @@ import Fabs from './components/Fabs'
 import ModalHost from './components/ModalHost'
 import VoiceAssistant from './components/VoiceAssistant'
 import MobileNavigation from './components/mobile/MobileNavigation'
+import Toasts from './components/Toasts'
 import Home from './pages/Home'
 import MenuPage from './pages/MenuPage'
 import Promos from './pages/Promos'
@@ -23,7 +24,7 @@ import { stopSpeaking, useA11y } from './context/A11yContext'
 const PAGES={home:Home,menu:MenuPage,cat:MenuPage,promos:Promos,favs:Favs,locales:Locales,login:Login,loy:Lealtad,product:ProductBuilderPage,checkout:CheckoutPage}
 
 function Shell(){
-  const{view,q,m,setM,toasts}=useStore(),{a}=useA11y(),{speakResponse,handsFree}=useVoice()
+  const{view,q,m,setM}=useStore(),{a}=useA11y(),{speakResponse,handsFree}=useVoice()
   useEffect(()=>{const k=e=>{if(e.altKey&&e.key.toLowerCase()==='a'&&m?.t!=='quick-edit'){e.preventDefault();setM({t:'a11y'})}};document.addEventListener('keydown',k);return()=>document.removeEventListener('keydown',k)},[m,setM])
   useEffect(()=>{
     if(!a.hoverRead||handsFree)return
@@ -59,9 +60,7 @@ function Shell(){
       <MobileNavigation/>
     </div>
     <ModalHost/>
-    <div className="app-toasts fixed left-3 bottom-3 z-[60] flex flex-col gap-2" role="status" aria-live="polite">
-      {toasts.map(t=><div key={t.id} className="bg-neutral-900 text-white border-2 border-white rounded-lg px-4 py-2 font-bold max-w-xs">{t.x}</div>)}
-    </div>
+    <Toasts/>
   </>
 }
 export default function App(){return <A11yProvider><StoreProvider><VoiceProvider><Shell/></VoiceProvider></StoreProvider></A11yProvider>}

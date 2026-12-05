@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { useStore } from './StoreContext'
 import { useA11y, speak, stopSpeaking } from './A11yContext'
 import { CATS, COUP, norm, P, money } from '../data/products'
-import { LOC, STEPS } from '../data/locales'
+import { LOC, orderSteps } from '../data/locales'
 import { matchVoiceIntent, normalizeVoiceText, rankProducts, resolveOrdinalChoice } from '../data/intents'
 import { advanceConversation } from '../assistant/conversation'
 import { categoryFor } from '../assistant/entities'
@@ -175,7 +175,7 @@ export function VoiceProvider({children}){
     if(turn){
       const audible=handsFreeRef.current
       const stock=turn.add?configurationAvailability(S.ad,turn.add.product,turn.add.options.selection):draftStock(turn.draft)
-      const warning=stock.length?'Agotado en este local (simulación): '+stock.map(issue=>issue.label).join(', ')+'. Elige otra opción o cambia de local.':''
+      const warning=stock.length?'No disponible en este local: '+stock.map(issue=>issue.label).join(', ')+'. Elige otra opción o cambia de local.':''
       if(turn.add&&warning)return fail(command,warning,audible)
       if(turn.add&&(S.isEditingCartItem||S.view==='checkout'||S.busy)){
         return fail(command,'Termina la edición o sal del checkout antes de confirmar el borrador.',audible)
@@ -272,7 +272,7 @@ export function VoiceProvider({children}){
     }
     if(/^(?:estado de mi pedido|estado del pedido|seguimiento del pedido)$/.test(s)&&S.orders.length){
       const order=S.orders[0]
-      return ok(command,`Pedido ${order.code}: ${STEPS[order.s]?.[1]||'estado desconocido'}. Total ${money(order.total)}.`)
+      return ok(command,`Pedido ${order.code}: ${orderSteps(order)[order.s]?.[1]||'estado desconocido'}. Total ${money(order.total)}.`)
     }
     if(/^(?:sigue|seguir|ver|abrir|ir a)?\s*(?:mi\s+)?(?:pedido|seguimiento)(?:\s+del pedido)?$/.test(s)){
       setAssistantOpen(false);S.setM({t:'track'});return ok(command,'Abriendo el seguimiento de tu pedido.')
@@ -340,7 +340,7 @@ export function VoiceProvider({children}){
     }
     if(/estado (?:de )?(?:mi )?pedido/.test(s)&&S.orders.length){
       const order=S.orders[0]
-      return ok(command,`Pedido ${order.code}: ${STEPS[order.s]?.[1]||'estado desconocido'}. Total ${money(order.total)}.`)
+      return ok(command,`Pedido ${order.code}: ${orderSteps(order)[order.s]?.[1]||'estado desconocido'}. Total ${money(order.total)}.`)
     }
     const localSearch=s.match(/^(?:buscar|busca|encuentra|ver)\s+(?:el\s+)?local(?:es)?\s+(?:(?:en|de)\s+)?(.+)/)
     if(localSearch){

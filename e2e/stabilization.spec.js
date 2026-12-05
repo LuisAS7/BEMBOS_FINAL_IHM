@@ -84,7 +84,7 @@ test('la auditoría de página alcanza controles fuera del diálogo', async ({ p
   })
   await page.getByRole('button', { name: /Abrir accesibilidad/ }).click()
   await dialog(page).getByRole('button', { name: 'Auditar esta página' }).click()
-  await expect(dialog(page).getByText(/reglas pasaron/)).toBeVisible()
+  await expect(dialog(page).getByText('Reglas aprobadas')).toBeVisible()
   await expect(dialog(page).getByText('#audit-background-fixture', { exact: true })).toBeAttached()
 })
 
@@ -152,6 +152,10 @@ test('un evento de voz simulado ejecuta el comando, emite una respuesta y permit
 test('se puede detener el micrófono desde escritorio después de navegar por voz', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.addInitScript(() => {
+    Object.defineProperty(window, 'speechSynthesis', { value: {
+      cancel() {}, pause() {}, resume() {},
+      speak(utterance) { utterance.onstart?.(); setTimeout(() => utterance.onend?.(), 0) },
+    }, configurable: true })
     window.SpeechRecognition = class {
       start() { window.testRecognition = this; this.onstart?.() }
       abort() { window.testRecognitionStopped = true }
@@ -238,6 +242,7 @@ test('ir al checkout desde una edición no deja otra ficha en modo edición', as
   await page.goto('/')
   await openCart(page)
   await dialog(page).getByRole('button', { name: /Editar Combo A lo pobre Black/ }).click()
+  await dialog(page).getByRole('button', { name: /Abrir edición completa/ }).click()
   await page.getByRole('button', { name: /Abrir accesibilidad/ }).click()
   await dialog(page).getByRole('button', { name: /Hablar con el asistente/ }).click()
   await command(page, 'Ir a pagar')
@@ -278,7 +283,7 @@ test('terminar la compra simulada descarta Deshacer y los datos de tarjeta', asy
   await expect(dialog(page).getByRole('button', { name: 'Deshacer' })).toHaveCount(0)
 })
 
-test('la cuenta demo elimina credenciales heredadas y no solicita contraseña', async ({ page }) => {
+test('la cuenta demo elimina credenciales heredadas y no guarda contraseñas', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('bb_users', JSON.stringify([{ e: 'prueba@example.test', p: 'LEGACY_FIXTURE' }]))
     localStorage.setItem('bb_user', JSON.stringify({ n: 'Perfil anterior', e: 'prueba@example.test' }))
@@ -287,7 +292,16 @@ test('la cuenta demo elimina credenciales heredadas y no solicita contraseña', 
   await expect.poll(() => page.evaluate(() => localStorage.getItem('bb_users'))).toBeNull()
   expect(await page.evaluate(() => localStorage.getItem('bb_user'))).toBeNull()
   await page.getByRole('button', { name: /Iniciar Sesión/ }).click()
-  await expect(page.locator('input[type=password]')).toHaveCount(0)
+  await page.getByLabel('Correo electrónico').fill('cliente@example.test')
+  await page.getByLabel('Contraseña').fill('incorrecta')
+  await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
+  await expect(page.getByRole('alert').filter({ hasText: /incorrectos/ })).toBeVisible()
+  await expect(page.getByLabel('Contraseña')).toHaveValue('')
+  await page.getByRole('button', { name: /Completar con credenciales de prueba/ }).click()
+  await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toMatch(/Demo2026|incorrecta/)
+  await page.getByRole('button', { name: /Hola, Cliente de prueba/ }).click()
+  await page.getByRole('button', { name: /Cerrar sesión/ }).click()
   await page.getByRole('button', { name: /Entrar como cliente de prueba/ }).click()
   await page.getByRole('button', { name: /Hola, Cliente de prueba/ }).click()
   await page.getByRole('button', { name: /Cerrar sesión/ }).click()
@@ -314,10 +328,14 @@ test.describe('móvil táctil', () => {
       }
       await page.getByRole('button', { name: /Revisar/i }).first().tap()
       await page.getByRole('button', { name: /^Agregar S\//i }).tap()
+      await expect(dialog(page)).toHaveAccessibleName('Producto agregado al carrito')
+      await expect(dialog(page).getByRole('button', { name: 'Ver carrito' })).toBeFocused()
+      await dialog(page).getByRole('button', { name: 'Seguir comprando' }).tap()
     }
     await addCombo()
     await openCart(page)
     await dialog(page).getByRole('button', { name: /^Editar / }).tap()
+    await dialog(page).getByRole('button', { name: /Abrir edición completa/ }).tap()
     for (let step = 0; step < 4; step++) {
       await page.getByRole('button', { name: 'Siguiente paso', exact: true }).tap()
     }

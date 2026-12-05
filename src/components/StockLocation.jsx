@@ -19,6 +19,6 @@ export default function StockLocation({value,onChange}){
         {pickupLocations.map(([id,name])=><option key={id} value={id}>{name}</option>)}
       </select>
     </label>
-    <p className="text-sm text-muted">Disponibilidad simulada. {onChange?'El nuevo local de retiro se aplicará al guardar.':'Al elegir un local, la modalidad cambia a retiro.'}</p>
+    <p className="text-sm text-muted">{onChange?'El cambio de local se aplicará al guardar.':'Al elegir un local, la modalidad cambia a retiro.'}</p>
   </div>
 }

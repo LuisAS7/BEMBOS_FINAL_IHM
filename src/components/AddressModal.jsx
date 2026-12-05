@@ -12,7 +12,7 @@ export default function AddressModal(){
   const close=()=>setM(m?.returnTo?{t:m.returnTo}:null)
   const save=()=>{
     if(ty==='delivery'){
-      if(tx.trim().length<8||!/\d/.test(tx))return setEr('Ingresa una calle y un número ficticios. Ejemplo: Calle de prueba 100, Miraflores.')
+      if(tx.trim().length<8||!/\d/.test(tx))return setEr('Ingresa una calle y un número. Ejemplo: Calle de prueba 100, Miraflores.')
       setAd({type:'delivery',text:tx.trim()})
     }else setAd(pickupFor(lc))
     toast(ty==='retiro'?'✔ Local de retiro actualizado':'✔ Dirección guardada');close()
@@ -24,8 +24,8 @@ export default function AddressModal(){
       <ChoiceRadio name="dispatch-type" checked={ty==='retiro'} onChange={()=>setTy('retiro')} chip><AppIcon name="Store" size={16}/>Retiro en tienda</ChoiceRadio>
     </div>
     {ty==='delivery'
-      ?<><label htmlFor="ad" className="font-bold text-sm">Dirección ficticia</label><input id="ad" autoComplete="off" className="field" value={tx} onChange={e=>setTx(e.target.value)} aria-invalid={!!er} aria-describedby="ader"/></>
-      :<><label htmlFor="lc" className="font-bold text-sm">Local</label><select id="lc" className="field" value={lc} onChange={e=>setLc(e.target.value)}>{pickupLocations.map(l=><option key={l[0]} value={l[0]}>{l[1]}</option>)}</select><p className="text-sm text-muted mt-2">Disponibilidad simulada por local de retiro.</p></>}
+      ?<><label htmlFor="ad" className="font-bold text-sm">Dirección</label><input id="ad" autoComplete="off" className="field" value={tx} onChange={e=>setTx(e.target.value)} aria-invalid={!!er} aria-describedby="ader"/></>
+      :<><label htmlFor="lc" className="font-bold text-sm">Local</label><select id="lc" className="field" value={lc} onChange={e=>setLc(e.target.value)}>{pickupLocations.map(l=><option key={l[0]} value={l[0]}>{l[1]}</option>)}</select><p className="text-sm text-muted mt-2">La disponibilidad de productos depende del local elegido.</p></>}
     <p id="ader" className="err my-2" role="alert">{er&&'⚠ '+er}</p>
     <button className="btn" type="submit">Guardar</button>
     </form>

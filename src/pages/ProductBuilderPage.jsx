@@ -10,6 +10,7 @@ import { configurationAvailability, optionUnavailable, productUnavailable } from
 import AppIcon from '../components/AppIcon'
 import ReferenceImage from '../components/ReferenceImage'
 import StockLocation from '../components/StockLocation'
+import QuantityControl from '../components/QuantityControl'
 
 function voiceStepFor(steps,command,activeStep){
   const s=norm(command)
@@ -166,7 +167,7 @@ function ProductBuilder({p}){
     }
     setSelection(value=>({...value,[step.key]:[...value[step.key],option.id]}))
   }
-  const addProduct=()=>{
+  const addProduct=({voice=false}={})=>{
     if(stock.length){setError('Resuelve las opciones agotadas antes de guardar.');return false}
     const missing=steps.find(step=>step.required&&!countFor(step))
     if(missing){
@@ -181,12 +182,13 @@ function ProductBuilder({p}){
       ...configured,
       mode:dispatchMode??null,
       address:editingLine?.address!==undefined?editingLine.address:ad
-    })
+    },{notify:false})
     if(!saved){
       setError('No se pudo guardar la configuración. El producto puede haber sido quitado del carrito; vuelve al carrito e inténtalo otra vez.')
       return false
     }
     setAdded(true)
+    if(!isEditingCartItem&&!voice)setM({t:'added',item:{name:p.n,image:p.image,details,quantity,total:unitPrice*quantity}})
     return true
   }
   voiceHandlerRef.current=(command,intent)=>{
@@ -241,7 +243,7 @@ function ProductBuilder({p}){
         return success(`Tu combo está listo. El total por ${quantity===1?'unidad':'las '+quantity+' unidades'} es ${money(unitPrice*quantity)}. Revisa el resumen y di “confirmar agregar al carrito”.`)
       }
       if(added)return success('Este producto ya está en el carrito.')
-      return addProduct()
+      return addProduct({voice:true})
         ?success(`${p.n} agregado al carrito por ${money(unitPrice*quantity)}.`)
         :error('No se pudo agregar el producto. Revisa las opciones obligatorias.')
     }
@@ -316,7 +318,7 @@ function ProductBuilder({p}){
           <ReferenceImage src={previewFries?.image||'/products/fries.jpg'} alt={`Vista referencial de ${previewFries?.label||'papas regulares'}`} label={previewFries?.label||'Papas'} className="combo-preview__side"/>
           <ReferenceImage src={previewDrink?.image||'/products/drink-regular.jpg'} alt={previewDrink?.imageAlt||`Fotografía referencial de ${previewDrink?.label||'una bebida'}`} label={previewDrink?.label||'Bebida'} className="combo-preview__side"/>
           {selectedOptions.filter(option=>SAUCES.some(sauce=>sauce.id===option.id)||EXTRAS.some(extra=>extra.id===option.id)).length>0&&
-            <div className="combo-preview__extras" aria-label="Salsas y extras seleccionados">
+            <div className="combo-preview__extras" role="group" aria-label="Salsas y extras seleccionados">
               {selectedOptions.filter(option=>SAUCES.some(sauce=>sauce.id===option.id)||EXTRAS.some(extra=>extra.id===option.id)).map(option=><ReferenceImage key={option.id} src={option.image} alt={`Seleccionado: ${option.label}`} label={option.label}/>)}
             </div>}
         </div>
@@ -412,22 +414,19 @@ function ProductBuilder({p}){
                 return <li key={step.key}><span><b>{step.title}</b><br/><span className="text-sm text-muted">{value}</span></span><button type="button" className="link text-brand" onClick={()=>goToStep(steps.indexOf(step))}>Editar</button></li>
               })}
             </ul>
-            <div className="my-3 flex items-center gap-3">
-              <span className="font-bold">Cantidad</span>
-              <button type="button" className="w-9 h-9 rounded-lg border-2 border-line bg-card" aria-label="Restar cantidad" onClick={()=>{setQuantity(value=>Math.max(1,value-1));setAdded(false)}}><AppIcon name="Minus" size={16}/></button>
-              <b aria-live="polite">{quantity}</b>
-              <button type="button" className="w-9 h-9 rounded-lg border-2 border-line bg-card" aria-label="Sumar cantidad" onClick={()=>{setQuantity(value=>value+1);setAdded(false)}}><AppIcon name="Plus" size={16}/></button>
+            <div className="my-3 flex flex-wrap items-center gap-3">
+              <span className="font-bold" aria-hidden="true">Cantidad</span>
+              <QuantityControl value={quantity} onChange={next=>{setQuantity(next);setAdded(false)}}/>
             </div>
             <p className="font-extrabold">Total: {money(unitPrice*quantity)}</p>
             {error&&<p className="err mt-2" role="alert" aria-live="assertive">{error}</p>}
             <div className="mt-4 flex flex-wrap justify-between gap-2">
               <button type="button" className="ghost" onClick={()=>{setReview(false);setAdded(false);focusPanel()}}>Volver a editar pasos</button>
-              <button type="button" className="btn btn-sun" onClick={addProduct} disabled={added||stock.length>0}>{added?(isEditingCartItem?'Cambios guardados':'Agregado al carrito'):(isEditingCartItem?'Guardar cambios · ':'Agregar ')+money(unitPrice*quantity)}</button>
+              <button type="button" className="btn btn-sun" onClick={()=>addProduct()} disabled={added||stock.length>0}>{added?(isEditingCartItem?'Cambios guardados':'Agregado al carrito'):(isEditingCartItem?'Guardar cambios · ':'Agregar ')+money(unitPrice*quantity)}</button>
             </div>
-            {added&&<div className="mt-3 flex flex-wrap items-center justify-between gap-2" role="status" aria-live="polite">
-              <p className="okm">Producto agregado al carrito.</p>
-              <button type="button" className="ghost" onClick={()=>setM({t:'cart'})}>Ver carrito</button>
-              <button type="button" className="link text-brand" onClick={back}>Seguir comprando</button>
+            {added&&!isEditingCartItem&&<div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+              <button type="button" className="ghost" onClick={back}>Seguir comprando</button>
+              <button type="button" className="btn" onClick={()=>setM({t:'cart'})}>Ver carrito</button>
             </div>}
           </section>}
       </div>
@@ -436,7 +435,7 @@ function ProductBuilder({p}){
 }
 
 function SimpleProductPage({p}){
-  const{add,backFromProduct,cartEditItem,isEditingCartItem,ad}=useStore()
+  const{add,backFromProduct,cartEditItem,isEditingCartItem,ad,setM}=useStore()
   const{registerProductVoiceHandler}=useVoice()
   const steps=configurationSteps(p),options=steps[0].options
   const voiceStep={key:p.id==='x1'?'fries':p.id==='x2'?'drink':p.c==='hamb'?'burger':'simple',options}
@@ -451,7 +450,7 @@ function SimpleProductPage({p}){
   useEffect(()=>{
     setSelected(restoreConfiguration(steps,editingLine).simple);setQuantity(editingLine?.q||1);setError('');setAdded(false)
   },[p.id,editingLine?.k])
-  const addProduct=()=>{
+  const addProduct=({voice=false}={})=>{
     if(!active){setError('Selecciona una opción obligatoria antes de agregar.');firstOption.current?.focus();return false}
     if(stock.length){setError('Cambia de local o elige una opción disponible.');return false}
     const configured=configuredCartOptions(p,steps,{simple:selected},quantity)
@@ -460,7 +459,7 @@ function SimpleProductPage({p}){
       ...configured,
       mode:dispatchMode??null,
       address:editingLine?.address!==undefined?editingLine.address:ad
-    })
+    },{notify:voice?false:{action:{label:'Ver carrito',run:()=>setM({t:'cart'})}}})
     if(!saved){setError('No se pudo guardar la configuración. El producto puede haber sido quitado del carrito; vuelve al carrito e inténtalo otra vez.');return false}
     setAdded(true);setError('')
     return true
@@ -475,7 +474,7 @@ function SimpleProductPage({p}){
     }
     if(intent?.id==='customization.add'){
       if(added)return success('Este producto ya está en el carrito.')
-      return addProduct()
+      return addProduct({voice:true})
         ?success(`${p.n} ${isEditingCartItem?'actualizado en':'agregado al'} carrito por ${money(total*quantity)}.`)
         :error('Selecciona una opción obligatoria antes de agregar. Di “opciones” para escucharlas.')
     }
@@ -516,18 +515,13 @@ function SimpleProductPage({p}){
             {error|| (active?`Opción seleccionada: ${active.label}.`:'Selecciona 1 opción obligatoria.')}
           </p>
         </fieldset>
-        <div className="my-4 flex items-center gap-3">
-          <span className="font-bold">Cantidad</span>
-          <button type="button" className="grid h-9 w-9 place-items-center rounded-lg border-2 border-line bg-surface" aria-label="Restar cantidad" onClick={()=>{setQuantity(value=>Math.max(1,value-1));setAdded(false)}}><AppIcon name="Minus" size={16}/></button>
-          <b aria-live="polite">{quantity}</b>
-          <button type="button" className="grid h-9 w-9 place-items-center rounded-lg border-2 border-line bg-surface" aria-label="Sumar cantidad" onClick={()=>{setQuantity(value=>value+1);setAdded(false)}}><AppIcon name="Plus" size={16}/></button>
+        <div className="my-4 flex flex-wrap items-center gap-3">
+          <span className="font-bold" aria-hidden="true">Cantidad</span>
+          <QuantityControl value={quantity} onChange={next=>{setQuantity(next);setAdded(false)}}/>
         </div>
         {dispatchMode&&<p className="text-sm text-muted">Modalidad guardada: {dispatchMode==='delivery'?'Delivery':'Retiro en tienda'}</p>}
-        <button type="button" className="btn btn-sun mt-4 w-full" onClick={addProduct} disabled={added||stock.length>0}>{added?(isEditingCartItem?'Cambios guardados':'Agregado al carrito'):(isEditingCartItem?'Guardar cambios · ':'Agregar al carrito · ')+money(total*quantity)}</button>
-        {added&&<div className="mt-3 flex flex-wrap items-center justify-between gap-2" role="status" aria-live="polite">
-          <p className="okm">Producto agregado al carrito.</p>
-          <button type="button" className="ghost" onClick={backFromProduct}>Seguir comprando</button>
-        </div>}
+        <button type="button" className="btn btn-sun mt-4 w-full" onClick={()=>addProduct()} disabled={added||stock.length>0}>{added?(isEditingCartItem?'Cambios guardados':'Agregado al carrito'):(isEditingCartItem?'Guardar cambios · ':'Agregar al carrito · ')+money(total*quantity)}</button>
+        {added&&!isEditingCartItem&&<button type="button" className="ghost mt-3 w-full" onClick={backFromProduct}>Seguir comprando</button>}
         {isEditingCartItem&&<button type="button" className="ghost mt-3 w-full" onClick={backFromProduct}>Cancelar edición</button>}
       </section>
     </div>

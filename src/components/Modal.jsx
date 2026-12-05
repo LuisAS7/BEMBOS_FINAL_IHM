@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import VoiceAssistant from './VoiceAssistant'
 
 let dialogOpener=null
@@ -6,6 +6,7 @@ let dialogOpener=null
 /** Diálogo accesible: role=dialog, foco atrapado, Escape cierra y el foco vuelve al origen */
 export default function Modal({t,x,drawer,presentation,assistant=true,initialFocusId,actions,children}){
   const r=useRef(),close=useRef(x),overlay=useRef()
+  const[launcherSlot,setLauncherSlot]=useState(null)
   close.current=x
   useLayoutEffect(()=>{
     if(!dialogOpener)dialogOpener=document.activeElement
@@ -54,9 +55,14 @@ export default function Modal({t,x,drawer,presentation,assistant=true,initialFoc
   const overlayClass=presentation?' dialog-overlay--'+presentation:drawer?' dialog-overlay--drawer':''
   return <div ref={overlay} className={'dialog-overlay fixed inset-0 bg-black/60 z-50 flex items-center p-4 '+(drawer?'justify-end !p-0':'justify-center')+overlayClass} onClick={e=>e.target===e.currentTarget&&x()}>
     <div ref={r} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="modal-title" className={'dialog-panel bg-surface text-ink border-[3px] border-line w-full max-w-xl overflow-auto p-4 outline-none '+(drawer?'h-full rounded-l-2xl':'rounded-2xl max-h-[92vh]')}>
-      <div className="dialog-heading flex justify-between items-center mb-2"><h2 id="modal-title" className="text-xl font-extrabold">{t}</h2><button className="min-w-11 min-h-11 rounded-lg bg-soft text-ink border-2 border-line" onClick={x} aria-label="Cerrar">✕</button></div>
+      <div className="dialog-heading flex justify-between items-center mb-2"><h2 id="modal-title" className="text-xl font-extrabold">{t}</h2>
+        <div className="dialog-heading__tools">
+          {assistant&&<span ref={setLauncherSlot} className="dialog-heading__slot"/>}
+          <button type="button" className="dialog-close" onClick={x} aria-label="Cerrar">✕</button>
+        </div>
+      </div>
       <div className="dialog-content">
-        {assistant&&<VoiceAssistant inDialog dedicated={presentation==='assistant'}/>}
+        {assistant&&<VoiceAssistant inDialog slotted launcherSlot={launcherSlot} dedicated={presentation==='assistant'}/>}
         {children}
       </div>
       {actions&&<div className="dialog-actions">{actions}</div>}

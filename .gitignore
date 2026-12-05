@@ -4,7 +4,12 @@ build/
 .tsupgrader/
 .env
 .env.local
+.env.*
+!.env.example
 .DS_Store
 *.log
 .playwright-mcp/
 test-results/
+playwright-report/
+evidencias-bembos-v4/
+.netlify/

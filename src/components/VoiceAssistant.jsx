@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useStore } from '../context/StoreContext'
 import { useA11y } from '../context/A11yContext'
 import { useVoice } from '../context/VoiceContext'
@@ -10,7 +11,7 @@ const BASE_ACTIONS=[
   ['Locales','MapPin'],['Abrir carrito','ShoppingCart'],['Sigue mi pedido','Bike']
 ]
 
-export default function VoiceAssistant({inDialog=false,dedicated=false}){
+export default function VoiceAssistant({inDialog=false,dedicated=false,readerTools=true,launcherSlot,slotted=false}){
   const store=useStore(),{a,setA,reading}=useA11y()
   const{vst,fb,history,run,lastTranscript,draft,draftPaused,draftStockIssues,handsFree,setHandsFreeMode,ambiguity,chooseAmbiguousProduct,pauseVoicePlayback,stopVoicePlayback,assistantOpen,setAssistantOpen}=useVoice()
   const[command,setCommand]=useState('')
@@ -68,9 +69,14 @@ export default function VoiceAssistant({inDialog=false,dedicated=false}){
         :fb||'Escucha continua activa.'
     :fb||status
 
-  if(!assistantOpen)return inDialog
-    ?<button ref={launcher} type="button" className="ghost mb-3" onClick={()=>togglePanel(true)}>Escribir al asistente</button>
-    :null
+  if(!assistantOpen){
+    if(!inDialog)return null
+    // En los diálogos el acceso es un icono junto al título; en el panel de accesibilidad, un botón con texto.
+    if(slotted)return launcherSlot&&createPortal(<button ref={launcher} type="button" className="dialog-assistant-launcher" aria-label="Escribir al asistente" title="Escribir al asistente" onClick={()=>togglePanel(true)}>
+      <AppIcon name="MessageSquareText" size={21}/>
+    </button>,launcherSlot)
+    return <button ref={launcher} type="button" className="ghost a11y-quick__write inline-flex items-center justify-center gap-2" onClick={()=>togglePanel(true)}><AppIcon name="MessageSquareText" size={18}/>Escribir al asistente</button>
+  }
 
   return <div id="voice-assistant" role="group" className={inDialog?'voice-dock voice-dock--embedded':'voice-dock'} aria-label="Asistente de voz Bembos">
     <div className="voice-dock__heading">
@@ -97,11 +103,11 @@ export default function VoiceAssistant({inDialog=false,dedicated=false}){
       <button type="button" className="ghost" onClick={()=>sendDraftCommand('Continuar borrador')}>Continuar borrador</button>
     </section>}
     {draft&&!draftPaused&&<AssistantDraft draft={draft} stockIssues={draftStockIssues} send={sendDraftCommand}/>}
-    {(!draft||draftPaused)&&<div className="voice-dock__actions" aria-label="Acciones rápidas">
+    {(!draft||draftPaused)&&<div className="voice-dock__actions" role="group" aria-label="Acciones rápidas">
       {actions.map(([label,icon])=><button type="button" className="voice-dock__action" key={label} onClick={()=>run(label)}><AppIcon name={icon} size={15}/><span>{label}</span></button>)}
       {isCustomizing&&<button type="button" className="voice-dock__action" onClick={()=>run('Hamburguesa mediana')}><AppIcon name="Check" size={15}/><span>Elegir mediana</span></button>}
     </div>}
-    <div className="voice-dock__tools">
+    {readerTools&&<><div className="voice-dock__tools">
       <label className="voice-dock__reader">
         <input type="checkbox" checked={a.hoverRead} onChange={()=>setA(current=>({...current,hoverRead:!current.hoverRead}))}/>
         <span>Leer al enfocar</span>
@@ -110,7 +116,7 @@ export default function VoiceAssistant({inDialog=false,dedicated=false}){
       <button type="button" className="voice-dock__tool" onClick={stopVoicePlayback} aria-label="Detener lectura"><AppIcon name="Square" size={14}/>Detener</button>
       <label className="voice-dock__rate"><span>Velocidad</span><select aria-label="Velocidad de lectura" value={a.speechRate||1} onChange={chooseRate}><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label>
     </div>
-    <p className="voice-dock__reading" aria-live={handsFree?'off':'polite'}>{reading}</p>
+    <p className="voice-dock__reading" aria-live={handsFree?'off':'polite'}>{reading}</p></>}
     {!draft&&ambiguity?.items?.length>0&&<section className="voice-dock__ambiguity" aria-labelledby="voice-choices-title">
       <h2 id="voice-choices-title" className="font-extrabold">Encontré estas opciones similares. ¿Cuál deseas abrir?</h2>
       <ol>{ambiguity.items.map((match,index)=><li key={match.item.id}><button type="button" onClick={()=>chooseAmbiguousProduct(match.item.id)}><span>{index+1}.</span> {match.item.n}</button></li>)}</ol>

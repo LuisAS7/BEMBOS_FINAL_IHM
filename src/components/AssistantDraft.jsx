@@ -31,7 +31,7 @@ export default function AssistantDraft({draft,stockIssues=[],send}){
       </ul>}
       <p>{draft.phase==='review'?'Total del producto':'Subtotal provisional'} <b>{money(draft.total)}</b></p>
       {stockIssues.length>0&&<div className="stock-alert">
-        <p><b>Agotado en este local (simulación)</b></p>
+        <p><b>Opción no disponible en este local</b></p>
         {stockIssues.map(issue=><div key={issue.label}>
           <p>{issue.label}</p>
           <div className="voice-draft__choices">{issue.alternatives.map(option=><button key={option.id} type="button"
